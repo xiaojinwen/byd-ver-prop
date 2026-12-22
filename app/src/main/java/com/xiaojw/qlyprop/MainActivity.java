@@ -16,6 +16,14 @@ import java.io.InputStreamReader;
 public class MainActivity extends Activity {
 
     private TextView statusView;
+    private final android.os.Handler uiHandler = new android.os.Handler(android.os.Looper.getMainLooper());
+    private final Runnable statusTick = new Runnable() {
+        @Override
+        public void run() {
+            if (statusView != null) statusView.setText(buildStatus());
+            uiHandler.postDelayed(this, 1000);
+        }
+    };
 
     private static final String[][] MAP = {
             {"13（Di3.0）", "13.1.22.2605271.1", "Di3.0_USER_SIGN_SM336_202605270121_Q2700"},
@@ -28,6 +36,14 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         if (statusView != null) statusView.setText(buildStatus());
+        uiHandler.removeCallbacks(statusTick);
+        uiHandler.post(statusTick);
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        uiHandler.removeCallbacks(statusTick);
     }
 
     @Override
@@ -62,30 +78,33 @@ public class MainActivity extends Activity {
         setContentView(sv);
     }
 
+    private static final long HEARTBEAT_TTL = 15000L;
+
     private String buildStatus() {
-        boolean active = QlyPropHook.isSelfActive();
         SharedPreferences sp = getSharedPreferences("qlyprop_state", MODE_PRIVATE);
         long ts = sp.getLong("last_active_ts", 0L);
         String pkg = sp.getString("last_active_pkg", "");
         int cnt = sp.getInt("active_count", 0);
+        long age = System.currentTimeMillis() - ts;
+        boolean active = ts > 0 && age >= 0 && age <= HEARTBEAT_TTL;
         StringBuilder sb = new StringBuilder();
         if (active) {
             sb.append("当前状态：已激活 ✓\n");
-            sb.append("LSPosed 正在本应用进程内加载本模块。\n");
+            sb.append("目标进程正在上报心跳。\n");
         } else {
-            sb.append("当前状态：未激活 ✗\n");
-            sb.append("本应用进程内没有加载本模块。\n");
-            sb.append("若模块刚关闭或修改了作用域，请强制停止本应用后重新打开再看。\n");
+            sb.append("当前状态：未检测到激活 ✗\n");
+            sb.append("模块已关闭、作用域未勾选，或目标 App 未在运行。\n");
         }
         if (ts > 0) {
-            sb.append("最近一次目标进程 Hook 时间：")
-                    .append(android.text.format.DateFormat.format("yyyy-MM-dd HH:mm:ss", ts)).append("\n");
+            sb.append("最近心跳：")
+                    .append(android.text.format.DateFormat.format("HH:mm:ss", ts))
+                    .append("（").append(Math.max(0, age / 1000)).append(" 秒前）\n");
             if (pkg != null && !pkg.isEmpty()) {
-                sb.append("最近一次 Hook 进程：").append(pkg).append("\n");
+                sb.append("心跳进程：").append(pkg).append("\n");
             }
-            sb.append("累计 Hook 次数：").append(cnt).append("\n");
+            sb.append("累计心跳：").append(cnt).append("\n");
         } else {
-            sb.append("还没有收到目标 App 进程的 Hook 心跳。\n");
+            sb.append("还没有收到目标 App 进程的心跳。\n");
         }
         return sb.toString();
     }

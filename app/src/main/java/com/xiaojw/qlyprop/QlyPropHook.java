@@ -34,26 +34,15 @@ public class QlyPropHook implements IXposedHookLoadPackage {
     private static final String[] T21 = {"21.1.2.2601220.1", "Di4.0_1for2_USER_SIGN_SD426_202601221624_Q0311"};
 
     private static final String ACTION_ACTIVE = "com.xiaojw.qlyprop.ACTION_HOOK_ACTIVE";
-    private static final String SELF_PKG = "com.xiaojw.qlyprop";
-    private static volatile boolean sSelfActive;
     private static volatile boolean sInit;
     private static volatile Method sGetMethod;
     private static volatile String sCtrl;
     private static volatile String sSw;
     private static volatile String sIn;
 
-    /** 模块被 LSPosed 加载进本模块自身进程时置为 true，用于界面判断当前模块是否真的启用。 */
-    public static boolean isSelfActive() {
-        return sSelfActive;
-    }
-
     @Override
     public void handleLoadPackage(XC_LoadPackage.LoadPackageParam lpparam) throws Throwable {
-        if (SELF_PKG.equals(lpparam.packageName)) {
-            // 自身进程只做启用标记，不做属性 Hook，避免影响界面本身的读取
-            sSelfActive = true;
-            return;
-        }
+        if ("com.xiaojw.qlyprop".equals(lpparam.packageName)) return;
 
         Class<?> sp = null;
         try {
@@ -110,7 +99,23 @@ public class QlyPropHook implements IXposedHookLoadPackage {
         hookSettings(lpparam, "android.provider.Settings$Global");
         hookSettings(lpparam, "android.provider.Settings$Secure");
 
-        sendActive(lpparam.packageName);
+        scheduleHeartbeat(lpparam.packageName);
+    }
+
+    /** 每 5 秒向模块界面发一次心跳；关闭模块后目标进程重启即不再有心跳。 */
+    private static void scheduleHeartbeat(final String pkg) {
+        try {
+            final android.os.Handler h = new android.os.Handler(android.os.Looper.getMainLooper());
+            h.post(new Runnable() {
+                @Override
+                public void run() {
+                    sendActive(pkg);
+                    h.postDelayed(this, 5000);
+                }
+            });
+        } catch (Throwable t) {
+            XposedBridge.log(TAG + ": heartbeat schedule failed: " + t);
+        }
     }
 
     private static void sendActive(String pkg) {
