@@ -1,0 +1,57 @@
+plugins {
+    id 'com.android.application'
+}
+
+def keystorePath = project.findProperty('QLYPROP_KEYSTORE') ?: System.getenv('QLYPROP_KEYSTORE')
+
+android {
+    namespace 'com.xiaojw.qlyprop'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'com.xiaojw.qlyprop'
+        minSdk 21
+        targetSdk 34
+        versionCode 1
+        versionName '1.0'
+    }
+
+    signingConfigs {
+        release {
+            if (keystorePath) {
+                storeFile file(keystorePath)
+                storePassword project.findProperty('QLYPROP_KEYSTORE_PASSWORD') ?: System.getenv('QLYPROP_KEYSTORE_PASSWORD')
+                keyAlias project.findProperty('QLYPROP_KEY_ALIAS') ?: System.getenv('QLYPROP_KEY_ALIAS')
+                keyPassword project.findProperty('QLYPROP_KEY_PASSWORD') ?: System.getenv('QLYPROP_KEY_PASSWORD')
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            if (keystorePath) {
+                signingConfig signingConfigs.release
+            }
+        }
+        debug {
+            minifyEnabled false
+            debuggable true
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    applicationVariants.all { variant ->
+        variant.outputs.all {
+            outputFileName = "qlyprop_${variant.versionName}.apk"
+        }
+    }
+}
+
+dependencies {
+    compileOnly files('libs/api-82.jar')
+}
