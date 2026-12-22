@@ -1,11 +1,5 @@
 package com.xiaojw.qlyprop;
 
-import android.app.Application;
-import android.content.BroadcastReceiver;
-import android.content.Context;
-import android.content.Intent;
-import android.content.IntentFilter;
-import android.os.Build;
 import android.util.Log;
 
 import de.robv.android.xposed.IXposedHookLoadPackage;
@@ -36,9 +30,6 @@ public class QlyPropHook implements IXposedHookLoadPackage {
     private static final String[] T18 = {"18.1.2.2604230.1", "Di3.0_1for2_USER_SIGN_S2423_202604230013_Q2700"};
     private static final String[] T21 = {"21.1.2.2601220.1", "Di4.0_1for2_USER_SIGN_SD426_202601221624_Q0311"};
 
-    private static final String ACTION_PING = "com.xiaojw.qlyprop.ACTION_PING";
-    private static final String ACTION_PONG = "com.xiaojw.qlyprop.ACTION_PONG";
-    private static volatile boolean sPingReceiverRegistered;
     private static volatile boolean sInit;
     private static volatile Method sGetMethod;
     private static volatile String sCtrl;
@@ -104,67 +95,6 @@ public class QlyPropHook implements IXposedHookLoadPackage {
         hookSettings(lpparam, "android.provider.Settings$Global");
         hookSettings(lpparam, "android.provider.Settings$Secure");
 
-        registerPingReceiver(lpparam.packageName);
-    }
-
-    /** 在目标进程里挂一个动态接收器，仅响应模块界面按需发来的探测，不做周期心跳。 */
-    private void registerPingReceiver(final String pkg) {
-        if (sPingReceiverRegistered) return;
-        try {
-            XposedBridge.hookAllMethods(Application.class, "onCreate", new XC_MethodHook() {
-                @Override
-                protected void afterHookedMethod(MethodHookParam param) throws Throwable {
-                    if (sPingReceiverRegistered) return;
-                    Application app = (Application) param.thisObject;
-                    if (app == null) return;
-                    try {
-                        BroadcastReceiver receiver = new BroadcastReceiver() {
-                            @Override
-                            public void onReceive(Context context, Intent intent) {
-                                if (intent == null || !ACTION_PING.equals(intent.getAction())) return;
-                                try {
-                                    final Context appCtx = context.getApplicationContext() == null ? context : context.getApplicationContext();
-                                    final String rid = intent.getStringExtra("rid");
-                                    // 首次回复要查询原始属性，放到子线程避免阻塞主线程
-                                    new Thread(new Runnable() {
-                                        @Override
-                                        public void run() {
-                                            try {
-                                                if (!sInit && sGetMethod != null) ensureInit(sGetMethod);
-                                                Intent reply = new Intent(ACTION_PONG);
-                                                reply.setPackage("com.xiaojw.qlyprop");
-                                                reply.putExtra("rid", rid);
-                                                reply.putExtra("pkg", pkg);
-                                                reply.putExtra("ctrl", sCtrl == null ? "" : sCtrl);
-                                                reply.putExtra("outswver", sSw == null ? "" : sSw);
-                                                reply.putExtra("inswver", sIn == null ? "" : sIn);
-                                                appCtx.sendBroadcast(reply);
-                                            } catch (Throwable t) {
-                                                XposedBridge.log(TAG + ": ping reply failed: " + t);
-                                            }
-                                        }
-                                    }, "qlyprop-ping").start();
-                                } catch (Throwable t) {
-                                    XposedBridge.log(TAG + ": ping reply failed: " + t);
-                                }
-                            }
-                        };
-                        IntentFilter filter = new IntentFilter(ACTION_PING);
-                        if (Build.VERSION.SDK_INT >= 33) {
-                            app.registerReceiver(receiver, filter, Context.RECEIVER_EXPORTED);
-                        } else {
-                            app.registerReceiver(receiver, filter);
-                        }
-                        sPingReceiverRegistered = true;
-                        XposedBridge.log(TAG + ": ping receiver registered in " + pkg);
-                    } catch (Throwable t) {
-                        XposedBridge.log(TAG + ": register ping receiver failed in " + pkg + ": " + t);
-                    }
-                }
-            });
-        } catch (Throwable t) {
-            XposedBridge.log(TAG + ": hook Application.onCreate failed: " + t);
-        }
     }
 
     private void hookSettings(XC_LoadPackage.LoadPackageParam lpparam, String className) {
