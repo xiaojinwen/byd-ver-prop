@@ -1,0 +1,3 @@
+# 模板文件：安装时 customize.sh 会按识别到的控制器（13 / 21）重写本文件
+# 写入对应的 apps.setting.product.outswver / apps.setting.product.inswver
+# 如果安装时未能识别控制器，本文件保持为空模板，由 post-fs-data.sh 开机时动态判断写入

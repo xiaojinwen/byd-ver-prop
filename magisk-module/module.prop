@@ -1,0 +1,7 @@
+# id 只能填 字母 数字 半角符号
+id=qlyver2511
+name=千里眼版本伪装（13 / 15 / 18 / 21 控制器）
+version=v1.5
+versionCode=6
+author=xiaojw
+description=把车机上报给云端的系统版本号伪装成可用版本，让云端放行千里眼。开机自动识别控制器：13（Di3.0）-> 13.1.22.2605271.1 / SM336；15（Di3.0）-> 15.1.22.2605271.1 / SM312；18（Di3.0_1for2）-> 18.1.2.2604230.1 / S2423；21（Di4.0_1for2）-> 21.1.2.2601220.1 / SD426。不改任何系统文件，只在 post-fs-data 与 service 阶段用 resetprop 写 outswver 与 inswver 两个属性（已恢复 v1.3 的完整伪装），开机后 3 分钟内每 30 秒核对防回写。日志：/data/adb/modules/qlyver2511/qlyver.log

@@ -37,3 +37,7 @@ export ANDROID_HOME=/root/workspace/sdk/android-sdk
 export GRADLE_USER_HOME=/root/workspace/gradle-home
 gradle :app:assembleRelease -Pandroid.aapt2FromMavenOverride=/root/workspace/tools/aapt2bin/aapt2
 ```
+
+## 配套 Magisk 模块
+
+`magisk-module/` 为全伪装 Magisk 模块（v1.5，恢复 v1.3 的 outswver + inswver 双属性伪装）源码，可打包为 zip 后刷入，用于解决 native/getprop 读取场景。与 LSPosed 模块二选一或按需配合，不要同时写同一属性造成冲突。
