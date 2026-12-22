@@ -34,15 +34,26 @@ public class QlyPropHook implements IXposedHookLoadPackage {
     private static final String[] T21 = {"21.1.2.2601220.1", "Di4.0_1for2_USER_SIGN_SD426_202601221624_Q0311"};
 
     private static final String ACTION_ACTIVE = "com.xiaojw.qlyprop.ACTION_HOOK_ACTIVE";
+    private static final String SELF_PKG = "com.xiaojw.qlyprop";
+    private static volatile boolean sSelfActive;
     private static volatile boolean sInit;
     private static volatile Method sGetMethod;
     private static volatile String sCtrl;
     private static volatile String sSw;
     private static volatile String sIn;
 
+    /** 模块被 LSPosed 加载进本模块自身进程时置为 true，用于界面判断当前模块是否真的启用。 */
+    public static boolean isSelfActive() {
+        return sSelfActive;
+    }
+
     @Override
     public void handleLoadPackage(XC_LoadPackage.LoadPackageParam lpparam) throws Throwable {
-        if ("com.xiaojw.qlyprop".equals(lpparam.packageName)) return;
+        if (SELF_PKG.equals(lpparam.packageName)) {
+            // 自身进程只做启用标记，不做属性 Hook，避免影响界面本身的读取
+            sSelfActive = true;
+            return;
+        }
 
         Class<?> sp = null;
         try {

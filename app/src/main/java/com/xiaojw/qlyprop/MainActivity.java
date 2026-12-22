@@ -63,22 +63,29 @@ public class MainActivity extends Activity {
     }
 
     private String buildStatus() {
+        boolean active = QlyPropHook.isSelfActive();
         SharedPreferences sp = getSharedPreferences("qlyprop_state", MODE_PRIVATE);
         long ts = sp.getLong("last_active_ts", 0L);
         String pkg = sp.getString("last_active_pkg", "");
         int cnt = sp.getInt("active_count", 0);
         StringBuilder sb = new StringBuilder();
-        if (ts <= 0) {
-            sb.append("当前状态：未检测到激活\n");
-            sb.append("还没有任何目标 App 进程加载过本模块。\n");
-            sb.append("请确认已在 LSPosed 中启用本模块，并在作用域中勾选目标 App，然后强行停止并重新打开目标 App。");
-        } else {
+        if (active) {
             sb.append("当前状态：已激活 ✓\n");
-            sb.append("最后激活时间：").append(android.text.format.DateFormat.format("yyyy-MM-dd HH:mm:ss", ts)).append("\n");
+            sb.append("LSPosed 正在本应用进程内加载本模块。\n");
+        } else {
+            sb.append("当前状态：未激活 ✗\n");
+            sb.append("本应用进程内没有加载本模块。\n");
+            sb.append("若模块刚关闭或修改了作用域，请强制停止本应用后重新打开再看。\n");
+        }
+        if (ts > 0) {
+            sb.append("最近一次目标进程 Hook 时间：")
+                    .append(android.text.format.DateFormat.format("yyyy-MM-dd HH:mm:ss", ts)).append("\n");
             if (pkg != null && !pkg.isEmpty()) {
-                sb.append("最后激活进程：").append(pkg).append("\n");
+                sb.append("最近一次 Hook 进程：").append(pkg).append("\n");
             }
-            sb.append("累计激活次数：").append(cnt);
+            sb.append("累计 Hook 次数：").append(cnt).append("\n");
+        } else {
+            sb.append("还没有收到目标 App 进程的 Hook 心跳。\n");
         }
         return sb.toString();
     }
@@ -91,8 +98,9 @@ public class MainActivity extends Activity {
         sb.append("vehicle  = ").append(getprop("ro.vehicle.type")).append("\n\n");
         sb.append("使用步骤：\n");
         sb.append("1. 在 LSPosed 管理器中启用本模块；\n");
-        sb.append("2. 在模块的「作用域」里勾选需要读取伪装版本的目标 App；\n");
-        sb.append("3. 强制停止目标 App 后重新打开（必要时重启）。\n\n");
+        sb.append("2. 在模块的「作用域」里确认已勾选目标 App（本应用自身也在默认作用域内，用于显示启用状态）；\n");
+        sb.append("3. 强制停止目标 App 后重新打开（必要时重启）；\n");
+        sb.append("4. 若关闭了模块，请强制停止本应用后重新打开，状态会变为未激活。\n\n");
         sb.append("说明：模块只拦截目标 App 进程内 Java 层对 SystemProperties 的读取，");
         sb.append("按控制器自动识别并返回下表中的 inswver / outswver；");
         sb.append("不会改动系统属性，也不影响其它 App。若目标 App 用 native/getprop 读取，则本模块不生效。\n\n");
