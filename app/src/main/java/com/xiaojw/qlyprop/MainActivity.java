@@ -6,6 +6,7 @@ import android.os.Bundle;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.ViewGroup;
+import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -16,14 +17,6 @@ import java.io.InputStreamReader;
 public class MainActivity extends Activity {
 
     private TextView statusView;
-    private final android.os.Handler uiHandler = new android.os.Handler(android.os.Looper.getMainLooper());
-    private final Runnable statusTick = new Runnable() {
-        @Override
-        public void run() {
-            if (statusView != null) statusView.setText(buildStatus());
-            uiHandler.postDelayed(this, 1000);
-        }
-    };
 
     private static final String[][] MAP = {
             {"13（Di3.0）", "13.1.22.2605271.1", "Di3.0_USER_SIGN_SM336_202605270121_Q2700"},
@@ -36,14 +29,6 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         if (statusView != null) statusView.setText(buildStatus());
-        uiHandler.removeCallbacks(statusTick);
-        uiHandler.post(statusTick);
-    }
-
-    @Override
-    protected void onPause() {
-        super.onPause();
-        uiHandler.removeCallbacks(statusTick);
     }
 
     @Override
@@ -65,6 +50,19 @@ public class MainActivity extends Activity {
         statusView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
         statusView.setText(buildStatus());
         root.addView(statusView);
+
+        Button refresh = new Button(this);
+        refresh.setText("刷新状态");
+        refresh.setOnClickListener(new android.view.View.OnClickListener() {
+            @Override
+            public void onClick(android.view.View v) {
+                if (statusView != null) statusView.setText(buildStatus());
+            }
+        });
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = dp(10);
+        root.addView(refresh, lp);
 
         TextView info = new TextView(this);
         info.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
@@ -117,9 +115,9 @@ public class MainActivity extends Activity {
         sb.append("vehicle  = ").append(getprop("ro.vehicle.type")).append("\n\n");
         sb.append("使用步骤：\n");
         sb.append("1. 在 LSPosed 管理器中启用本模块；\n");
-        sb.append("2. 在模块的「作用域」里确认已勾选目标 App（本应用自身也在默认作用域内，用于显示启用状态）；\n");
+        sb.append("2. 在模块的「作用域」里确认已勾选目标 App；\n");
         sb.append("3. 强制停止目标 App 后重新打开（必要时重启）；\n");
-        sb.append("4. 若关闭了模块，请强制停止本应用后重新打开，状态会变为未激活。\n\n");
+        sb.append("4. 关闭模块或取消作用域后，点一次「刷新状态」，最多 15 秒内（等旧心跳过期）会显示未激活。\n\n");
         sb.append("说明：模块只拦截目标 App 进程内 Java 层对 SystemProperties 的读取，");
         sb.append("按控制器自动识别并返回下表中的 inswver / outswver；");
         sb.append("不会改动系统属性，也不影响其它 App。若目标 App 用 native/getprop 读取，则本模块不生效。\n\n");
