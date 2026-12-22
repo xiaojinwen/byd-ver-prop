@@ -1,8 +1,14 @@
 package com.xiaojw.qlyprop;
 
 import android.app.Activity;
-import android.content.SharedPreferences;
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
+import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.ViewGroup;
@@ -16,7 +22,16 @@ import java.io.InputStreamReader;
 
 public class MainActivity extends Activity {
 
+    private static final String ACTION_PING = "com.xiaojw.qlyprop.ACTION_PING";
+    private static final String ACTION_PONG = "com.xiaojw.qlyprop.ACTION_PONG";
+    private static final String TARGET_PKG = "com.byd.clientstatuscollectionservice";
+    private static final long PING_TIMEOUT = 1500L;
+
     private TextView statusView;
+    private final Handler mainHandler = new Handler(Looper.getMainLooper());
+    private BroadcastReceiver pongReceiver;
+    private boolean pongRegistered;
+    private String pendingRid;
 
     private static final String[][] MAP = {
             {"13（Di3.0）", "13.1.22.2605271.1", "Di3.0_USER_SIGN_SM336_202605270121_Q2700"},
@@ -28,7 +43,15 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
-        if (statusView != null) statusView.setText(buildStatus());
+        registerPongReceiver();
+        refreshStatus();
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        cancelPendingPing();
+        unregisterPongReceiver();
     }
 
     @Override
@@ -48,7 +71,7 @@ public class MainActivity extends Activity {
         statusView = new TextView(this);
         statusView.setPadding(0, dp(14), 0, 0);
         statusView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
-        statusView.setText(buildStatus());
+        statusView.setText("当前状态：点击「刷新状态」检测\n");
         root.addView(statusView);
 
         Button refresh = new Button(this);
@@ -56,7 +79,7 @@ public class MainActivity extends Activity {
         refresh.setOnClickListener(new android.view.View.OnClickListener() {
             @Override
             public void onClick(android.view.View v) {
-                if (statusView != null) statusView.setText(buildStatus());
+                refreshStatus();
             }
         });
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
@@ -76,35 +99,88 @@ public class MainActivity extends Activity {
         setContentView(sv);
     }
 
-    private static final long HEARTBEAT_TTL = 15000L;
-
-    private String buildStatus() {
-        SharedPreferences sp = getSharedPreferences("qlyprop_state", MODE_PRIVATE);
-        long ts = sp.getLong("last_active_ts", 0L);
-        String pkg = sp.getString("last_active_pkg", "");
-        int cnt = sp.getInt("active_count", 0);
-        long age = System.currentTimeMillis() - ts;
-        boolean active = ts > 0 && age >= 0 && age <= HEARTBEAT_TTL;
-        StringBuilder sb = new StringBuilder();
-        if (active) {
-            sb.append("当前状态：已激活 ✓\n");
-            sb.append("目标进程正在上报心跳。\n");
-        } else {
-            sb.append("当前状态：未检测到激活 ✗\n");
-            sb.append("模块已关闭、作用域未勾选，或目标 App 未在运行。\n");
-        }
-        if (ts > 0) {
-            sb.append("最近心跳：")
-                    .append(android.text.format.DateFormat.format("HH:mm:ss", ts))
-                    .append("（").append(Math.max(0, age / 1000)).append(" 秒前）\n");
-            if (pkg != null && !pkg.isEmpty()) {
-                sb.append("心跳进程：").append(pkg).append("\n");
+    private void registerPongReceiver() {
+        if (pongRegistered) return;
+        try {
+            pongReceiver = new BroadcastReceiver() {
+                @Override
+                public void onReceive(Context context, Intent intent) {
+                    if (intent == null || !ACTION_PONG.equals(intent.getAction())) return;
+                    String rid = intent.getStringExtra("rid");
+                    if (rid == null || !rid.equals(pendingRid)) return;
+                    pendingRid = null;
+                    mainHandler.removeCallbacksAndMessages(null);
+                    StringBuilder sb = new StringBuilder();
+                    sb.append("当前状态：已激活 ✓\n");
+                    sb.append("目标进程已响应探测。\n");
+                    String pkg = intent.getStringExtra("pkg");
+                    String ctrl = intent.getStringExtra("ctrl");
+                    String sw = intent.getStringExtra("outswver");
+                    String in = intent.getStringExtra("inswver");
+                    if (pkg != null && !pkg.isEmpty()) sb.append("进程：").append(pkg).append("\n");
+                    if (ctrl != null && !ctrl.isEmpty()) sb.append("控制器：").append(ctrl).append("\n");
+                    if (sw != null && !sw.isEmpty()) sb.append("outswver：").append(sw).append("\n");
+                    if (in != null && !in.isEmpty()) sb.append("inswver：").append(in).append("\n");
+                    if (statusView != null) statusView.setText(sb.toString());
+                }
+            };
+            IntentFilter filter = new IntentFilter(ACTION_PONG);
+            if (Build.VERSION.SDK_INT >= 33) {
+                registerReceiver(pongReceiver, filter, Context.RECEIVER_EXPORTED);
+            } else {
+                registerReceiver(pongReceiver, filter);
             }
-            sb.append("累计心跳：").append(cnt).append("\n");
-        } else {
-            sb.append("还没有收到目标 App 进程的心跳。\n");
+            pongRegistered = true;
+        } catch (Throwable t) {
+            pongRegistered = false;
         }
-        return sb.toString();
+    }
+
+    private void unregisterPongReceiver() {
+        if (!pongRegistered || pongReceiver == null) return;
+        try {
+            unregisterReceiver(pongReceiver);
+        } catch (Throwable ignore) {
+        }
+        pongRegistered = false;
+        pongReceiver = null;
+    }
+
+    private void cancelPendingPing() {
+        pendingRid = null;
+        mainHandler.removeCallbacksAndMessages(null);
+    }
+
+    private void refreshStatus() {
+        if (statusView == null) return;
+        registerPongReceiver();
+        cancelPendingPing();
+        final String rid = String.valueOf(System.currentTimeMillis());
+        pendingRid = rid;
+        statusView.setText("当前状态：检测中…\n");
+        try {
+            Intent ping = new Intent(ACTION_PING);
+            ping.setPackage(TARGET_PKG);
+            ping.putExtra("rid", rid);
+            sendBroadcast(ping);
+        } catch (Throwable t) {
+            pendingRid = null;
+            statusView.setText("当前状态：检测失败 ✗\n" + t + "\n");
+            return;
+        }
+        mainHandler.postDelayed(new Runnable() {
+            @Override
+            public void run() {
+                if (rid.equals(pendingRid)) {
+                    pendingRid = null;
+                    if (statusView != null) {
+                        statusView.setText("当前状态：未检测到激活 ✗\n"
+                                + "目标进程没有响应探测。\n"
+                                + "可能原因：模块未启用、作用域未勾选目标 App，或目标 App 未在运行。\n");
+                    }
+                }
+            }
+        }, PING_TIMEOUT);
     }
 
     private String buildText() {
@@ -117,7 +193,7 @@ public class MainActivity extends Activity {
         sb.append("1. 在 LSPosed 管理器中启用本模块；\n");
         sb.append("2. 在模块的「作用域」里确认已勾选目标 App；\n");
         sb.append("3. 强制停止目标 App 后重新打开（必要时重启）；\n");
-        sb.append("4. 关闭模块或取消作用域后，点一次「刷新状态」，最多 15 秒内（等旧心跳过期）会显示未激活。\n\n");
+        sb.append("4. 点「刷新状态」会向目标 App 进程发一次探测：收到回复显示已激活，1.5 秒内没回复显示未激活（模块未启用、作用域未勾选或目标 App 未运行）。\n\n");
         sb.append("说明：模块只拦截目标 App 进程内 Java 层对 SystemProperties 的读取，");
         sb.append("按控制器自动识别并返回下表中的 inswver / outswver；");
         sb.append("不会改动系统属性，也不影响其它 App。若目标 App 用 native/getprop 读取，则本模块不生效。\n\n");

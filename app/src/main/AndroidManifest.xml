@@ -19,14 +19,6 @@
             android:name="xposedscope"
             android:value="com.byd.clientstatuscollectionservice"/>
 
-        <receiver
-            android:name=".StateReceiver"
-            android:exported="true">
-            <intent-filter>
-                <action android:name="com.xiaojw.qlyprop.ACTION_HOOK_ACTIVE"/>
-            </intent-filter>
-        </receiver>
-
         <activity
             android:name=".MainActivity"
             android:exported="true">
