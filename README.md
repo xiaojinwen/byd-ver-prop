@@ -41,3 +41,9 @@ gradle :app:assembleRelease -Pandroid.aapt2FromMavenOverride=/root/workspace/too
 ## 配套 Magisk 模块
 
 `magisk-module/` 为全伪装 Magisk 模块（v1.5，恢复 v1.3 的 outswver + inswver 双属性伪装）源码，可打包为 zip 后刷入，用于解决 native/getprop 读取场景。与 LSPosed 模块二选一或按需配合，不要同时写同一属性造成冲突。
+
+## 开源协议
+
+本项目采用 **MITNC-1.0（MIT Non-Commercial License 1.0）**：在 MIT 协议基础上限制为仅限非商业用途，商业使用需另行获得授权。详见 [LICENSE](LICENSE)。
+
+Copyright (c) 2026 xiaojw
