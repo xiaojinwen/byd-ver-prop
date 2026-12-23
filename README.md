@@ -46,4 +46,4 @@ gradle :app:assembleRelease -Pandroid.aapt2FromMavenOverride=/root/workspace/too
 
 本项目采用 [MIT + NO CLAUDE License (MITNC-1.0)](LICENSE) 开源协议。
 
-Copyright (c) 2026 xiaojw
+Copyright (c) 2026 xiaojinwen
